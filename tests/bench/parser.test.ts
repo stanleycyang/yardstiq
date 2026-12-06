@@ -140,4 +140,118 @@ prompts:
 		const path = writeTempYaml('just a string');
 		expect(() => parseBenchmarkFile(path)).toThrow('expected a YAML object');
 	});
+
+	it('throws for top-level YAML array', () => {
+		const path = writeTempYaml('- item-a\n- item-b\n');
+		expect(() => parseBenchmarkFile(path)).toThrow('expected a YAML object');
+	});
+
+	it('throws a clean error for null, primitive, or array prompt entries instead of TypeError', () => {
+		for (const badEntry of ['null', '"just a string"', '[1, 2]']) {
+			const path = writeTempYaml(`
+name: "Bad Prompt"
+models:
+  - a
+  - b
+prompts:
+  - ${badEntry}
+`);
+			expect(() => parseBenchmarkFile(path)).toThrow('Prompt at index 0 must be a YAML object');
+		}
+	});
+
+	it('throws for invalid judge object or non-boolean judge.enabled', () => {
+		for (const badJudge of ['null', '"yes"', '[true]']) {
+			const path = writeTempYaml(`
+name: "Bad Judge Object"
+models:
+  - a
+  - b
+judge: ${badJudge}
+prompts:
+  - name: "Test"
+    prompt: "Hello"
+`);
+			expect(() => parseBenchmarkFile(path)).toThrow('invalid "judge" field');
+		}
+
+		const badEnabledPath = writeTempYaml(`
+name: "Bad Judge Enabled"
+models:
+  - a
+  - b
+judge:
+  enabled: "yes"
+prompts:
+  - name: "Test"
+    prompt: "Hello"
+`);
+		expect(() => parseBenchmarkFile(badEnabledPath)).toThrow('judge.enabled');
+	});
+
+	it('parses judge with optional criteria and omitted model', () => {
+		const path = writeTempYaml(`
+name: "Judge Criteria"
+models:
+  - a
+  - b
+judge:
+  enabled: true
+  criteria: "Prefer accuracy"
+prompts:
+  - name: "Test"
+    prompt: "Hello"
+`);
+		const suite = parseBenchmarkFile(path);
+		expect(suite.judge).toEqual({
+			enabled: true,
+			model: undefined,
+			criteria: 'Prefer accuracy',
+		});
+	});
+
+	it('throws for non-positive, non-integer, or non-numeric maxTokens', () => {
+		for (const badMaxTokens of ['-5', '1.5', '"256"']) {
+			const path = writeTempYaml(`
+name: "Bad Tokens"
+models:
+  - a
+  - b
+prompts:
+  - name: "Test"
+    prompt: "Hello"
+    maxTokens: ${badMaxTokens}
+`);
+			expect(() => parseBenchmarkFile(path)).toThrow('invalid "maxTokens"');
+		}
+	});
+
+	it('throws for invalid entries in models or expectedContains', () => {
+		for (const badModel of ['123', '"   "']) {
+			const path = writeTempYaml(`
+name: "Bad Models"
+models:
+  - a
+  - ${badModel}
+prompts:
+  - name: "Test"
+    prompt: "Hello"
+`);
+			expect(() => parseBenchmarkFile(path)).toThrow('at least 2 entries');
+		}
+
+		for (const badExpected of ['"not-an-array"', '[123]']) {
+			const path = writeTempYaml(`
+name: "Bad Expected"
+models:
+  - a
+  - b
+prompts:
+  - name: "Test"
+    prompt: "Hello"
+    expectedContains: ${badExpected}
+`);
+			expect(() => parseBenchmarkFile(path)).toThrow('invalid "expectedContains"');
+		}
+	});
 });

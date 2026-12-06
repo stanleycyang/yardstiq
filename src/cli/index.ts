@@ -1,9 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import { resolveModel } from '../core/models.js';
 import { resolveProvider } from '../providers/registry.js';
 import { loadConfigKeys } from '../storage/config.js';
+
+function parsePositiveInt(value: string): number {
+	if (!/^\d+$/.test(value.trim())) {
+		throw new InvalidArgumentError(`Expected a positive integer, got "${value}"`);
+	}
+	const parsed = Number.parseInt(value, 10);
+	if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+		throw new InvalidArgumentError(`Expected a positive integer, got "${value}"`);
+	}
+	return parsed;
+}
+
+function parseTemperature(value: string): number {
+	const parsed = Number.parseFloat(value);
+	if (!Number.isFinite(parsed) || parsed < 0 || parsed > 2) {
+		throw new InvalidArgumentError(`Expected a temperature between 0 and 2, got "${value}"`);
+	}
+	return parsed;
+}
 
 // Load saved API keys into process.env before any command runs
 loadConfigKeys();
@@ -22,8 +41,8 @@ program
 	.option('-m, --model <models...>', 'Models to compare (at least 2)')
 	.option('-s, --system <message>', 'System prompt for all models')
 	.option('-f, --file <path>', 'Read prompt from file')
-	.option('-t, --temperature <n>', 'Temperature', parseFloat, 0)
-	.option('--max-tokens <n>', 'Max tokens per response', parseInt, 2048)
+	.option('-t, --temperature <n>', 'Temperature', parseTemperature, 0)
+	.option('--max-tokens <n>', 'Max tokens per response', parsePositiveInt, 2048)
 	.option('--judge', 'Use AI judge to evaluate responses')
 	.option('--judge-model <model>', 'Model for judging', 'claude-sonnet')
 	.option('--judge-criteria <text>', 'Custom judging criteria')
@@ -32,7 +51,7 @@ program
 	.option('--markdown', 'Output as Markdown')
 	.option('--html', 'Output as HTML')
 	.option('--save [name]', 'Save results to history')
-	.option('--timeout <seconds>', 'Timeout per model', parseInt, 60)
+	.option('--timeout <seconds>', 'Timeout per model', parsePositiveInt, 60)
 	.option('-v, --verbose', 'Show debug info')
 	.action(async (promptParts: string[], options) => {
 		let prompt: string;
