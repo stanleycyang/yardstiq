@@ -140,4 +140,65 @@ prompts:
 		const path = writeTempYaml('just a string');
 		expect(() => parseBenchmarkFile(path)).toThrow('expected a YAML object');
 	});
+
+	it('throws for top-level YAML array', () => {
+		const path = writeTempYaml('- item-a\n- item-b\n');
+		expect(() => parseBenchmarkFile(path)).toThrow('expected a YAML object');
+	});
+
+	it('throws a clean error for null prompt entries instead of TypeError', () => {
+		const path = writeTempYaml(`
+name: "Null Prompt"
+models:
+  - a
+  - b
+prompts:
+  - null
+`);
+		expect(() => parseBenchmarkFile(path)).toThrow('Prompt at index 0 must be a YAML object');
+	});
+
+	it('throws for invalid judge object or non-boolean judge.enabled', () => {
+		const path = writeTempYaml(`
+name: "Bad Judge"
+models:
+  - a
+  - b
+judge:
+  enabled: "yes"
+prompts:
+  - name: "Test"
+    prompt: "Hello"
+`);
+		expect(() => parseBenchmarkFile(path)).toThrow('judge.enabled');
+	});
+
+	it('throws for non-positive or non-integer maxTokens', () => {
+		const path = writeTempYaml(`
+name: "Bad Tokens"
+models:
+  - a
+  - b
+prompts:
+  - name: "Test"
+    prompt: "Hello"
+    maxTokens: -5
+`);
+		expect(() => parseBenchmarkFile(path)).toThrow('invalid "maxTokens"');
+	});
+
+	it('throws for non-string entries in models or expectedContains', () => {
+		const path = writeTempYaml(`
+name: "Bad Expected"
+models:
+  - a
+  - b
+prompts:
+  - name: "Test"
+    prompt: "Hello"
+    expectedContains:
+      - 123
+`);
+		expect(() => parseBenchmarkFile(path)).toThrow('invalid "expectedContains"');
+	});
 });

@@ -71,6 +71,18 @@ export async function runBenchmark(
 
 	const report = await runBenchmarkSuite(filePath, callbacks);
 
+	if (options.save) {
+		const { saveResult } = await import('../../storage/history.js');
+		const baseName = typeof options.save === 'string' ? options.save : undefined;
+		for (let i = 0; i < report.results.length; i++) {
+			const saveName = baseName && report.results.length > 1 ? `${baseName}-${i + 1}` : baseName;
+			saveResult(report.results[i], saveName);
+		}
+		if (!options.json) {
+			console.log(chalk.dim('\nResults saved to history.'));
+		}
+	}
+
 	if (options.json) {
 		console.log(JSON.stringify(report, null, 2));
 		return;
@@ -102,12 +114,4 @@ export async function runBenchmark(
 			`\nTotal: $${report.totalCost.toFixed(4)} | ${(report.totalTimeMs / 1000).toFixed(1)}s`,
 		),
 	);
-
-	if (options.save) {
-		const { saveResult } = await import('../../storage/history.js');
-		for (const result of report.results) {
-			saveResult(result, typeof options.save === 'string' ? options.save : undefined);
-		}
-		console.log(chalk.dim('\nResults saved to history.'));
-	}
 }
